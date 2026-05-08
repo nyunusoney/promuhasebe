@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pro Muhasebe v25 - Google Cloud</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+    <style>
+        [x-cloak] { display: none !important; }
+        .nav-active { color: #4f46e5 !important; border-top: 3px solid #4f46e5; }
+        input, select { font-size: 16px !important; }
+        .form-group { display: flex; flex-direction: column; gap: 4px; }
+        .form-label { font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; margin-left: 4px; }
+        .form-input { width: 100%; padding: 0.75rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 0.75rem; font-weight: 600; outline: none; }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans text-slate-900 pb-24" x-data="uygulama()" x-init="baslat()">
+
+    <div x-show="!oturum" class="min-h-screen flex flex-col justify-center p-6 bg-white">
+        <div class="mb-12 text-center">
+            <div class="w-20 h-20 bg-indigo-600 rounded-3xl flex items-center justify-center text-white text-4xl font-black italic mx-auto mb-4 shadow-xl shadow-indigo-200">P</div>
+            <h1 class="text-3xl font-black tracking-tighter italic">PRO MUHASEBE</h1>
+            <p class="text-slate-400 font-bold text-sm uppercase tracking-widest mt-2">BULUT TABANLI GİRİŞ</p>
+        </div>
+
+        <div class="max-w-sm mx-auto w-full space-y-4">
+            <button @click="googleGiris()" class="w-full flex items-center justify-center gap-3 bg-white border-2 border-slate-100 py-4 rounded-2xl font-black text-sm uppercase shadow-sm active:scale-95 transition-all hover:bg-slate-50">
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/action/google.svg" width="20" height="20">
+                GOOGLE İLE GİRİŞ YAP
+            </button>
+            <p class="text-center text-[10px] text-slate-400 font-extrabold uppercase tracking-tighter italic">Verileriniz otomatik olarak buluta yedeklenir.</p>
+        </div>
+    </div>
+
+    <div x-show="oturum" x-cloak>
+        <header class="bg-white px-4 py-4 sticky top-0 z-40 border-b flex justify-between items-center shadow-sm">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-black italic text-sm">P</div>
+                <span class="font-black text-xs uppercase" x-text="sekmeIsmi()"></span>
+            </div>
+            <div class="flex items-center gap-3">
+                <img :src="oturum?.photoURL" class="w-6 h-6 rounded-full border" x-show="oturum?.photoURL">
+                <button @click="cikis()" class="bg-red-50 text-red-600 px-3 py-1.5 rounded-lg text-[10px] font-black italic uppercase">Çıkış</button>
+            </div>
+        </header>
+
+        <main class="p-4">
+            <div x-show="sekme === 'satis'">
+                <div x-show="cariSecimModu" class="space-y-4">
+                    <div class="text-center py-2 font-black italic uppercase tracking-widest text-slate-400 text-[10px]">Müşteri Seçiniz</div>
+                    <input type="text" x-model="cariAra" placeholder="Müşteri ara..." class="form-input shadow-sm">
+                    <div class="space-y-2">
+                        <template x-for="c in cariler.filter(x => x.ad.toLowerCase().includes(cariAra.toLowerCase()))" :key="c.id">
+                            <div @click="cariAta(c)" class="bg-white p-4 rounded-2xl border flex justify-between items-center active:scale-95 transition-all">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center font-black" x-text="c.ad.charAt(0)"></div>
+                                    <div>
+                                        <h4 class="font-black text-sm" x-text="c.ad"></h4>
+                                        <span :class="c.grup === 'Toptan' ? 'text-purple-600 bg-purple-50' : 'text-blue-600 bg-blue-50'" class="text-[8px] px-2 py-0.5 rounded font-black uppercase" x-text="c.grup"></span>
+                                    </div>
+                                </div>
+                                <span class="text-red-600 font-black text-xs" x-text="c.bakiye + ' ₺'"></span>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <div x-show="!cariSecimModu" class="space-y-4">
+                    <div :class="aktifCari.grup === 'Toptan' ? 'bg-purple-600' : 'bg-indigo-600'" class="p-5 rounded-[2rem] text-white shadow-xl flex justify-between items-center">
+                        <div class="flex-1 min-w-0">
+                            <p class="text-[10px] font-bold opacity-70 uppercase" x-text="aktifCari.grup + ' SATIŞ MODU'"></p>
+                            <h2 class="text-lg font-black truncate" x-text="aktifCari.ad"></h2>
+                        </div>
+                        <button @click="sepetAcik = true" class="bg-white/20 p-4 rounded-2xl relative">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+                            <span class="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-black" x-text="sepet.length"></span>
+                        </button>
+                    </div>
+                    <div class="flex gap-2">
+                         <button @click="cariSecimModu = true" class="bg-slate-200 text-slate-700 px-3 rounded-xl text-[9px] font-black uppercase italic">Müşteri Değiştir</button>
+                         <input type="text" x-model="ara" placeholder="Ürün ara..." class="form-input shadow-sm flex-1">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <template x-for="u in urunler.filter(x => x.ad.toLowerCase().includes(ara.toLowerCase()))" :key="u.id">
+                            <div @click="sepeteEkle(u)" class="bg-white p-3 rounded-3xl border active:scale-95 transition-all shadow-sm">
+                                <h4 class="font-black text-[11px] text-slate-800 truncate mb-1" x-text="u.ad"></h4>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-indigo-600 font-black text-sm" x-text="getFiyat(u) + '₺'"></span>
+                                    <span class="text-[9px] font-black text-slate-400" x-text="'Stok: '+u.stok"></span>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            <div x-show="sekme === 'stok'" class="space-y-4">
+                <div class="bg-white p-5 rounded-3xl border shadow-sm">
+                    <div class="space-y-4">
+                        <div class="form-group"><label class="form-label">Ürün Adı</label><input type="text" x-model="formUrun.ad" class="form-input"></div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="form-group"><label class="form-label">Alış</label><input type="number" x-model="formUrun.alis" class="form-input"></div>
+                            <div class="form-group"><label class="form-label">Perakende</label><input type="number" x-model="formUrun.satis" class="form-input"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="form-group"><label class="form-label">Toptan</label><input type="number" x-model="formUrun.toptan" class="form-input"></div>
+                            <div class="form-group"><label class="form-label">Stok</label><input type="number" x-model="formUrun.stok" class="form-input"></div>
+                        </div>
+                        <button @click="urunKaydet()" class="w-full bg-slate-900 text-white py-4 rounded-2xl font-black text-xs uppercase" x-text="editModStok ? 'GÜNCELLE' : 'STOKA EKLE'"></button>
+                    </div>
+                </div>
+                <template x-for="u in urunler" :key="u.id">
+                    <div class="bg-white p-4 rounded-2xl border flex flex-col gap-2">
+                        <div class="flex justify-between"><h4 class="font-black text-sm" x-text="u.ad"></h4><button @click="urunDuzenle(u)" class="text-amber-500 font-bold text-[10px]">DÜZENLE</button></div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="bg-red-50 p-2 rounded-xl text-center"><p class="text-[8px] font-bold text-red-400">ALIŞ</p><p class="text-xs font-black" x-text="u.alis+'₺'"></p></div>
+                            <div class="bg-emerald-50 p-2 rounded-xl text-center"><p class="text-[8px] font-bold text-emerald-400">SAT-P</p><p class="text-xs font-black" x-text="u.satis+'₺'"></p></div>
+                            <div class="bg-slate-50 p-2 rounded-xl text-center"><p class="text-[8px] font-bold text-slate-400">STOK</p><p class="text-xs font-black" x-text="u.stok"></p></div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <div x-show="sekme === 'cari'" class="space-y-4">
+                <div class="bg-white p-5 rounded-3xl border shadow-sm">
+                    <div class="space-y-3">
+                        <div class="form-group"><label class="form-label">Cari Ünvan</label><input type="text" x-model="formCari.ad" class="form-input"></div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="form-group"><label class="form-label">Tel</label><input type="text" x-model="formCari.tel" class="form-input"></div>
+                            <div class="form-group"><label class="form-label">Grup</label><select x-model="formCari.grup" class="form-input"><option value="Normal">Normal</option><option value="Toptan">Toptan</option></select></div>
+                        </div>
+                        <button @click="cariKaydet()" class="w-full bg-indigo-600 text-white py-4 rounded-2xl font-black text-xs uppercase" x-text="editModCari ? 'GÜNCELLE' : 'CARİ KAYDET'"></button>
+                    </div>
+                </div>
+                <template x-for="c in cariler" :key="c.id">
+                    <div class="bg-white p-4 rounded-3xl border shadow-sm" x-show="c.id !== 1">
+                        <div class="flex justify-between items-start mb-4">
+                            <div><h4 class="font-black text-sm" x-text="c.ad"></h4><span class="text-[8px] font-black px-2 py-0.5 bg-slate-100 rounded uppercase" x-text="c.grup"></span></div>
+                            <p class="font-black text-red-600 text-sm" x-text="c.bakiye + ' ₺'"></p>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1">
+                            <button @click="ekstreAc(c)" class="bg-slate-900 text-white text-[9px] font-black py-2.5 rounded-xl">EKSTRE</button>
+                            <button @click="tahsilatYap(c)" class="bg-emerald-600 text-white text-[9px] font-black py-2.5 rounded-xl">TAHSİLAT</button>
+                            <button @click="cariDuzenle(c)" class="bg-amber-100 text-amber-700 text-[9px] font-black py-2.5 rounded-xl">DÜZEN</button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <div x-show="sekme === 'rapor'" class="space-y-4">
+                <template x-for="r in ['Günlük', 'Haftalık', 'Aylık']" :key="r">
+                    <div class="bg-white p-5 rounded-[2rem] border shadow-sm">
+                        <h3 class="font-black text-indigo-600 text-[10px] uppercase mb-3" x-text="r + ' ÖZET'"></p>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="bg-slate-50 p-4 rounded-2xl"><p class="text-[8px] font-bold text-slate-400">KÂR</p><p class="text-xl font-black text-emerald-600" x-text="getRapor(r).kar + ' ₺'"></p></div>
+                            <div class="bg-slate-50 p-4 rounded-2xl"><p class="text-[8px] font-bold text-slate-400">ADET</p><p class="text-xl font-black" x-text="getRapor(r).adet"></p></div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </main>
+
+        <div x-show="sepetAcik" class="fixed inset-0 bg-black/60 z-[60] flex items-end" x-cloak>
+            <div @click.away="sepetAcik = false" class="bg-white w-full rounded-t-[2.5rem] p-6 max-h-[90vh] flex flex-col">
+                <h3 class="text-xl font-black italic mb-4" x-text="aktifCari.ad"></h3>
+                <div class="flex-1 overflow-y-auto space-y-2">
+                    <template x-for="(s, index) in sepet" :key="index">
+                        <div class="flex justify-between items-center bg-slate-50 p-4 rounded-2xl border">
+                            <div class="flex-1"><p class="font-black text-sm" x-text="s.ad"></p><p class="text-indigo-600 font-bold text-xs" x-text="(s.fiyat * s.adet) + ' ₺'"></p></div>
+                            <div class="flex items-center gap-3">
+                                <button @click="adetDegistir(index, -1)" class="w-8 h-8 font-black">-</button>
+                                <span class="font-black" x-text="s.adet"></span>
+                                <button @click="adetDegistir(index, 1)" class="w-8 h-8 font-black">+</button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+                <div class="border-t pt-4 mt-4">
+                    <div class="flex justify-between items-center mb-6"><span class="font-bold text-slate-400">TOPLAM</span><span class="text-3xl font-black" x-text="toplam() + ' ₺'"></span></div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button @click="satisTamamla('NAKİT'); sepetAcik = false" class="bg-emerald-600 text-white font-black py-4 rounded-2xl">NAKİT</button>
+                        <button @click="satisTamamla('VERESİYE'); sepetAcik = false" class="bg-slate-900 text-white font-black py-4 rounded-2xl">VERESİYE</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <nav class="fixed bottom-0 inset-x-0 bg-white border-t flex justify-around items-center py-2 z-50">
+            <button @click="sekme = 'satis'" :class="sekme === 'satis' ? 'nav-active' : 'text-slate-400'" class="flex flex-col items-center gap-1 px-4 py-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line></svg>
+                <span class="text-[9px] font-black uppercase">Satış</span>
+            </button>
+            <button @click="sekme = 'stok'" :class="sekme === 'stok' ? 'nav-active' : 'text-slate-400'" class="flex flex-col items-center gap-1 px-4 py-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4"></path></svg>
+                <span class="text-[9px] font-black uppercase">Stok</span>
+            </button>
+            <button @click="sekme = 'cari'" :class="sekme === 'cari' ? 'nav-active' : 'text-slate-400'" class="flex flex-col items-center gap-1 px-4 py-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path></svg>
+                <span class="text-[9px] font-black uppercase">Cari</span>
+            </button>
+            <button @click="sekme = 'rapor'" :class="sekme === 'rapor' ? 'nav-active' : 'text-slate-400'" class="flex flex-col items-center gap-1 px-4 py-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="20" x2="12" y2="10"></line><line x1="18" y1="20" x2="18" y2="4"></line><line x1="6" y1="20" x2="6" y2="16"></line></svg>
+                <span class="text-[9px] font-black uppercase">Rapor</span>
+            </button>
+        </nav>
+    </div>
+
+    <div x-show="ekstreCari" class="fixed inset-0 bg-black/80 z-[70] flex items-end" x-cloak>
+        <div class="bg-white w-full rounded-t-[2.5rem] p-6 max-h-[90vh] flex flex-col">
+            <div class="flex justify-between items-center mb-6">
+                <div><h3 class="font-black text-lg" x-text="ekstreCari?.ad"></h3><p class="text-[10px] font-bold text-slate-400 uppercase italic">Hesap Hareketleri</p></div>
+                <button @click="ekstreCari = null" class="w-10 h-10 bg-slate-100 rounded-full font-black">✕</button>
+            </div>
+            <div class="flex-1 overflow-y-auto space-y-2">
+                <template x-for="h in ekstreCari?.hareketler" :key="h.id">
+                    <div class="p-4 bg-slate-50 rounded-2xl flex justify-between border">
+                        <div><p class="text-[8px] font-bold text-slate-400" x-text="h.tarih"></p><p class="font-black text-xs" x-text="h.islem"></p></div>
+                        <p class="font-black text-xs" :class="h.tip === 'Tahsilat' ? 'text-emerald-600' : 'text-red-600'" x-text="(h.tip === 'Tahsilat' ? '-' : '+') + h.tutar + '₺'"></p>
+                    </div>
+                </template>
+            </div>
+            <div class="grid grid-cols-2 gap-3 mt-6">
+                <button @click="pdfIndir(ekstreCari)" class="bg-slate-900 text-white py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg active:scale-95 transition-all">📄 PDF İNDİR</button>
+                <button @click="whatsappGonder(ekstreCari)" class="bg-emerald-500 text-white py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg active:scale-95 transition-all">💬 WHATSAPP</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyDVs7ImBwGboe9zld3PO5MyVdcyIfnbNjs",
+            authDomain: "pro-muhasebe-86452.firebaseapp.com",
+            projectId: "pro-muhasebe-86452",
+            storageBucket: "pro-muhasebe-86452.firebasestorage.app",
+            messagingSenderId: "649949476855",
+            appId: "1:649949476855:android:8ca33f72a41b876d5ea0f2"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        function uygulama() {
+            return {
+                oturum: null, sekme: 'satis', cariSecimModu: true,
+                ara: '', cariAra: '', sepetAcik: false, ekstreCari: null,
+                urunler: [], cariler: [], sepet: [], aktifCari: { id: 1, ad: 'Genel Kasa', grup: 'Normal' },
+                formUrun: { ad: '', alis: 0, satis: 0, toptan: 0, stok: 0 },
+                formCari: { ad: '', tel: '', grup: 'Normal' },
+                editModStok: false, editModCari: false, seciliEditId: null,
+
+                async baslat() {
+                    auth.onAuthStateChanged(async (user) => {
+                        if (user) { this.oturum = user; await this.verileriYukle(); } else { this.oturum = null; }
+                    });
+                },
+
+                async googleGiris() {
+                    const provider = new firebase.auth.GoogleAuthProvider();
+                    try { await auth.signInWithPopup(provider); } catch (e) { alert("Hata: " + e.message); }
+                },
+
+                async cikis() { await auth.signOut(); },
+
+                async verileriYukle() {
+                    if(!this.oturum) return;
+                    const doc = await db.collection('veriler').doc(this.oturum.uid).get();
+                    if(doc.exists) {
+                        const d = doc.data();
+                        this.urunler = d.urunler || [];
+                        this.cariler = d.cariler || [{ id: 1, ad: 'Genel Kasa (Nakit)', bakiye: 0, grup: 'Normal', hareketler: [] }];
+                    } else {
+                        this.cariler = [{ id: 1, ad: 'Genel Kasa (Nakit)', bakiye: 0, grup: 'Normal', hareketler: [] }];
+                        await this.kaydet();
+                    }
+                },
+
+                async kaydet() {
+                    if(!this.oturum) return;
+                    await db.collection('veriler').doc(this.oturum.uid).set({
+                        urunler: JSON.parse(JSON.stringify(this.urunler)),
+                        cariler: JSON.parse(JSON.stringify(this.cariler))
+                    });
+                },
+
+                // PDF İNDİRME FONKSİYONU
+                pdfIndir(c) {
+                    const { jsPDF } = window.jspdf;
+                    const doc = new jsPDF();
+                    doc.setFontSize(18); doc.text(c.ad + " - EKSTRE", 14, 20);
+                    doc.setFontSize(10); doc.text("Tarih: " + new Date().toLocaleString(), 14, 28);
+                    
+                    const rows = c.hareketler.map(h => [h.tarih, h.islem, (h.tip === 'Tahsilat' ? '-' : '+') + h.tutar + " TL"]);
+                    doc.autoTable({
+                        head: [['Tarih', 'Açıklama / İşlem', 'Tutar']],
+                        body: rows,
+                        startY: 35,
+                        theme: 'grid',
+                        headStyles: { fillColor: [79, 70, 229] }
+                    });
+                    
+                    doc.text("GÜNCEL TOPLAM BORÇ: " + c.bakiye + " TL", 14, doc.lastAutoTable.finalY + 10);
+                    doc.save(c.ad + "_Ekstre.pdf");
+                },
+
+                // WHATSAPP GÖNDERME FONKSİYONU (Detaylı Liste)
+                whatsappGonder(c) {
+                    let mesaj = `*HESAP EKSTRESİ: ${c.ad.toUpperCase()}*\n\n`;
+                    mesaj += `🗓 _Tarih: ${new Date().toLocaleDateString()}_\n`;
+                    mesaj += `--------------------------------\n`;
+                    
+                    c.hareketler.filter(h => h.tip === 'Satis').forEach(h => {
+                        mesaj += `📦 *${h.islem}*\n`;
+                        mesaj += `💰 Tutar: ${h.tutar} TL\n`;
+                        mesaj += `--------------------------------\n`;
+                    });
+
+                    mesaj += `\n💵 *GÜNCEL TOPLAM BORÇ: ${c.bakiye} TL*`;
+                    
+                    const tel = c.tel ? c.tel.replace(/\s+/g, '') : "";
+                    const link = `https://wa.me/${tel}?text=${encodeURIComponent(mesaj)}`;
+                    window.open(link, '_blank');
+                },
+
+                urunKaydet() {
+                    if(!this.formUrun.ad) return;
+                    const n = { ...this.formUrun, id: this.editModStok ? this.seciliEditId : Date.now() };
+                    if(this.editModStok) {
+                        const i = this.urunler.findIndex(x => x.id === this.seciliEditId);
+                        this.urunler[i] = n;
+                    } else this.urunler.push(n);
+                    this.kaydet(); this.stokIptal();
+                },
+                urunDuzenle(u) { this.editModStok = true; this.seciliEditId = u.id; this.formUrun = { ...u }; window.scrollTo(0,0); },
+                stokIptal() { this.editModStok = false; this.formUrun = { ad: '', alis: 0, satis: 0, toptan: 0, stok: 0 }; },
+
+                cariKaydet() {
+                    if(!this.formCari.ad) return;
+                    if(this.editModCari) {
+                        const i = this.cariler.findIndex(x => x.id === this.seciliEditId);
+                        this.cariler[i] = { ...this.cariler[i], ...this.formCari };
+                    } else this.cariler.push({ ...this.formCari, id: Date.now(), bakiye: 0, hareketler: [] });
+                    this.kaydet(); this.cariIptal();
+                },
+                cariDuzenle(c) { this.editModCari = true; this.seciliEditId = c.id; this.formCari = { ad: c.ad, tel: c.tel, grup: c.grup }; window.scrollTo(0,0); },
+                cariIptal() { this.editModCari = false; this.formCari = { ad: '', tel: '', grup: 'Normal' }; },
+
+                tahsilatYap(c) {
+                    const m = prompt("Tahsilat Tutarı:");
+                    if(m) { 
+                        c.bakiye -= Number(m); 
+                        this.cariler.find(x => x.id === 1).bakiye += Number(m);
+                        c.hareketler.unshift({ id: Date.now(), tarih: new Date().toLocaleString(), islem: 'Tahsilat Alındı', tutar: Number(m), tip: 'Tahsilat' });
+                        this.kaydet();
+                    }
+                },
+
+                getFiyat(u) { return this.aktifCari.grup === 'Toptan' ? (u.toptan || u.satis) : u.satis; },
+                sepeteEkle(u) {
+                    const f = this.getFiyat(u); const v = this.sepet.find(x => x.id === u.id);
+                    if(v) v.adet++; else this.sepet.push({ id: u.id, ad: u.ad, fiyat: Number(f), adet: 1 });
+                },
+                adetDegistir(i, m) { this.sepet[i].adet += m; if(this.sepet[i].adet < 1) this.sepet.splice(i,1); },
+                toplam() { return this.sepet.reduce((a, b) => a + (b.fiyat * b.adet), 0); },
+                cariAta(c) { this.aktifCari = c; this.cariSecimModu = false; this.sepet = []; },
+                ekstreAc(c) { this.ekstreCari = c; },
+
+                satisTamamla(tip) {
+                    const t = this.toplam(); const cari = this.cariler.find(x => x.id === this.aktifCari.id);
+                    this.sepet.forEach(s => {
+                        const u = this.urunler.find(x => x.id === s.id); 
+                        if(u) {
+                            u.stok -= s.adet;
+                            cari.hareketler.unshift({ 
+                                id: Date.now()+Math.random(), tarih: new Date().toLocaleString(), 
+                                islem: s.ad + ' ('+s.adet+')', tutar: s.fiyat*s.adet, 
+                                alisTutar: (u.alis || 0) * s.adet, adet: s.adet, tip: 'Satis', rawDate: new Date().toISOString()
+                            });
+                        }
+                    });
+                    if(tip === 'NAKİT') this.cariler.find(x => x.id === 1).bakiye += t; else cari.bakiye += t;
+                    this.kaydet(); this.sepet = []; this.cariSecimModu = true; alert("Satış Kaydedildi.");
+                },
+
+                getRapor(periyot) {
+                    let sonuc = { adet: 0, kar: 0 }; const simdi = new Date();
+                    this.cariler.forEach(c => {
+                        (c.hareketler || []).forEach(h => {
+                            if(h.tip === 'Satis') {
+                                const hTarih = new Date(h.rawDate || 0); let dahil = false;
+                                if(periyot === 'Günlük' && hTarih.toDateString() === simdi.toDateString()) dahil = true;
+                                if(periyot === 'Haftalık' && (simdi - hTarih) < 7*24*60*60*1000) dahil = true;
+                                if(periyot === 'Aylık' && hTarih.getMonth() === simdi.getMonth()) dahil = true;
+                                if(dahil) { sonuc.adet += h.adet; sonuc.kar += (h.tutar - (h.alisTutar || 0)); }
+                            }
+                        });
+                    });
+                    return sonuc;
+                },
+                sekmeIsmi() { return { satis: 'Satış', stok: 'Stok', cari: 'Cari', rapor: 'Rapor' }[this.sekme]; }
+            }
+        }
+    </script>
+</body>
+</html>
