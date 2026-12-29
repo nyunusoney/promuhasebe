@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.cebimdekidukkan.app",
+    "sha256_cert_fingerprints": [
+      "47:EA:2E:4A:46:F1:52:04:17:A2:BE:D1:54:D4:3F:C0:11:75:CC:4F:26:AD:63:CF:77:5D:A9:67:D5:C6:EE:F6"
+    ]
+  }
+}]

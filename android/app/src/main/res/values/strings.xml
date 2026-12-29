@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cebimdeki Dükkan</string>
+    <!-- Google girişi için index.html içindeki authDomain ile aynı adres olmalı. -->
+    <string name="site_host" translatable="false">pro-muhasebe-86452.firebaseapp.com</string>
+    <string name="site_url" translatable="false">https://pro-muhasebe-86452.firebaseapp.com/</string>
+    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://pro-muhasebe-86452.firebaseapp.com\"}}]</string>
+</resources>

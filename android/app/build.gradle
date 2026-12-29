@@ -1,0 +1,33 @@
+plugins { id "com.android.application" }
+
+// İmza bilgileri android/keystore.properties dosyasından okunur. Bu dosya depoya eklenmez.
+def imza = new Properties()
+def imzaDosyasi = rootProject.file("keystore.properties")
+if (imzaDosyasi.exists()) imzaDosyasi.withInputStream { imza.load(it) }
+
+android {
+    namespace "com.cebimdekidukkan.app"
+    compileSdk 36
+    defaultConfig {
+        applicationId "com.cebimdekidukkan.app" // Play'e ilk yüklemeden sonra değiştirilemez.
+        minSdk 23
+        targetSdk 36
+        versionCode 1 // Her yeni yüklemede artırılmalı.
+        versionName "1.0"
+    }
+    signingConfigs {
+        release {
+            if (imzaDosyasi.exists()) {
+                storeFile rootProject.file(imza.storeFile)
+                storePassword imza.storePassword
+                keyAlias imza.keyAlias
+                keyPassword imza.keyPassword
+            }
+        }
+    }
+    buildTypes {
+        release { if (imzaDosyasi.exists()) signingConfig signingConfigs.release }
+    }
+}
+
+dependencies { implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.6.2" }

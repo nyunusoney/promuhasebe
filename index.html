@@ -3,15 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Pro Muhasebe v25 - Google Cloud</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    <title>Cebimdeki Dükkan</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon-192.png">
+    <meta name="theme-color" content="#4f46e5">
+    <link rel="stylesheet" href="vendor/tailwind.css">
+    <script defer src="vendor/alpine.min.js"></script>
+    <script src="vendor/jspdf.umd.min.js"></script>
+    <script src="vendor/jspdf.plugin.autotable.min.js"></script>
     
-    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="vendor/firebase-app-compat.js"></script>
+    <script src="vendor/firebase-auth-compat.js"></script>
+    <script src="vendor/firebase-firestore-compat.js"></script>
 
     <style>
         [x-cloak] { display: none !important; }
@@ -26,8 +29,8 @@
 
     <div x-show="!oturum" class="min-h-screen flex flex-col justify-center p-6 bg-white">
         <div class="mb-12 text-center">
-            <div class="w-20 h-20 bg-indigo-600 rounded-3xl flex items-center justify-center text-white text-4xl font-black italic mx-auto mb-4 shadow-xl shadow-indigo-200">P</div>
-            <h1 class="text-3xl font-black tracking-tighter italic">PRO MUHASEBE</h1>
+            <div class="w-20 h-20 bg-indigo-600 rounded-3xl flex items-center justify-center text-white text-4xl font-black italic mx-auto mb-4 shadow-xl shadow-indigo-200">C</div>
+            <h1 class="text-3xl font-black tracking-tighter italic">CEBİMDEKİ DÜKKAN</h1>
             <p class="text-slate-400 font-bold text-sm uppercase tracking-widest mt-2">BULUT TABANLI GİRİŞ</p>
         </div>
 
@@ -37,16 +40,24 @@
                 GOOGLE İLE GİRİŞ YAP
             </button>
             <p class="text-center text-[10px] text-slate-400 font-extrabold uppercase tracking-tighter italic">Verileriniz otomatik olarak buluta yedeklenir.</p>
+            <a href="gizlilik.html" class="block text-center text-xs text-slate-500 underline">Gizlilik politikası</a>
         </div>
     </div>
 
-    <div x-show="oturum" x-cloak>
+    <div x-show="oturum && !yuklendi" x-cloak class="min-h-screen flex flex-col items-center justify-center p-6 gap-4 text-center">
+        <p class="font-bold text-slate-500" x-text="yuklemeHatasi || 'Verileriniz yükleniyor...'"></p>
+        <button x-show="yuklemeHatasi" @click="verileriYukle()" class="bg-indigo-600 text-white px-6 py-3 rounded-2xl font-black text-sm">TEKRAR DENE</button>
+        <button x-show="yuklemeHatasi" @click="cikis()" class="text-red-600 font-bold text-sm">Çıkış</button>
+    </div>
+
+    <div x-show="oturum && yuklendi" x-cloak>
         <header class="bg-white px-4 py-4 sticky top-0 z-40 border-b flex justify-between items-center shadow-sm">
             <div class="flex items-center gap-2">
-                <div class="w-8 h-8 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-black italic text-sm">P</div>
+                <div class="w-8 h-8 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-black italic text-sm">C</div>
                 <span class="font-black text-xs uppercase" x-text="sekmeIsmi()"></span>
             </div>
             <div class="flex items-center gap-3">
+                <span x-show="bekleyenKayit > 0" class="text-[10px] font-bold text-amber-700">Kaydediliyor...</span>
                 <img :src="oturum?.photoURL" class="w-6 h-6 rounded-full border" x-show="oturum?.photoURL">
                 <button @click="cikis()" class="bg-red-50 text-red-600 px-3 py-1.5 rounded-lg text-[10px] font-black italic uppercase">Çıkış</button>
             </div>
@@ -158,13 +169,17 @@
             <div x-show="sekme === 'rapor'" class="space-y-4">
                 <template x-for="r in ['Günlük', 'Haftalık', 'Aylık']" :key="r">
                     <div class="bg-white p-5 rounded-[2rem] border shadow-sm">
-                        <h3 class="font-black text-indigo-600 text-[10px] uppercase mb-3" x-text="r + ' ÖZET'"></p>
+                        <h3 class="font-black text-indigo-600 text-[10px] uppercase mb-3" x-text="r + ' ÖZET'"></h3>
                         <div class="grid grid-cols-2 gap-3">
                             <div class="bg-slate-50 p-4 rounded-2xl"><p class="text-[8px] font-bold text-slate-400">KÂR</p><p class="text-xl font-black text-emerald-600" x-text="getRapor(r).kar + ' ₺'"></p></div>
                             <div class="bg-slate-50 p-4 rounded-2xl"><p class="text-[8px] font-bold text-slate-400">ADET</p><p class="text-xl font-black" x-text="getRapor(r).adet"></p></div>
                         </div>
                     </div>
                 </template>
+                <div class="bg-white p-5 rounded-[2rem] border shadow-sm space-y-3 text-center">
+                    <a href="gizlilik.html" class="block text-sm font-bold text-slate-500 underline">Gizlilik politikası</a>
+                    <button @click="hesapSil()" class="w-full bg-red-50 text-red-600 py-3 rounded-2xl font-black text-xs">HESABIMI VE VERİLERİMİ SİL</button>
+                </div>
             </div>
         </main>
 
@@ -223,7 +238,7 @@
                 <template x-for="h in ekstreCari?.hareketler" :key="h.id">
                     <div class="p-4 bg-slate-50 rounded-2xl flex justify-between border">
                         <div><p class="text-[8px] font-bold text-slate-400" x-text="h.tarih"></p><p class="font-black text-xs" x-text="h.islem"></p></div>
-                        <p class="font-black text-xs" :class="h.tip === 'Tahsilat' ? 'text-emerald-600' : 'text-red-600'" x-text="(h.tip === 'Tahsilat' ? '-' : '+') + h.tutar + '₺'"></p>
+                        <p class="font-black text-xs" :class="h.tip === 'Tahsilat' ? 'text-emerald-600' : 'text-red-600'" x-text="tutarYaz(h, '₺')"></p>
                     </div>
                 </template>
             </div>
@@ -249,7 +264,7 @@
 
         function uygulama() {
             return {
-                oturum: null, sekme: 'satis', cariSecimModu: true,
+                oturum: null, yuklendi: false, yuklemeHatasi: '', bekleyenKayit: 0, sekme: 'satis', cariSecimModu: true,
                 ara: '', cariAra: '', sepetAcik: false, ekstreCari: null,
                 urunler: [], cariler: [], sepet: [], aktifCari: { id: 1, ad: 'Genel Kasa', grup: 'Normal' },
                 formUrun: { ad: '', alis: 0, satis: 0, toptan: 0, stok: 0 },
@@ -257,37 +272,102 @@
                 editModStok: false, editModCari: false, seciliEditId: null,
 
                 async baslat() {
+                    auth.getRedirectResult().catch(e => alert("Giriş hatası: " + e.message));
                     auth.onAuthStateChanged(async (user) => {
-                        if (user) { this.oturum = user; await this.verileriYukle(); } else { this.oturum = null; }
+                        // Hesap değişince önceki kullanıcının verisi bellekte kalmamalı.
+                        this.sifirla();
+                        this.oturum = user;
+                        if (user) await this.verileriYukle();
                     });
+                },
+
+                sifirla() {
+                    this.yuklendi = false; this.yuklemeHatasi = '';
+                    this.urunler = []; this.cariler = []; this.sepet = [];
+                    this.aktifCari = { id: 1, ad: 'Genel Kasa', grup: 'Normal' };
+                    this.cariSecimModu = true; this.sepetAcik = false; this.ekstreCari = null; this.sekme = 'satis';
+                    this.stokIptal(); this.cariIptal();
                 },
 
                 async googleGiris() {
                     const provider = new firebase.auth.GoogleAuthProvider();
-                    try { await auth.signInWithPopup(provider); } catch (e) { alert("Hata: " + e.message); }
+                    // Android uygulamasında açılır pencere güvenilir değil. Yönlendirme ise yalnızca
+                    // sayfa authDomain ile aynı adresten açıldığında çalışır.
+                    const uygulamaIci = window.matchMedia('(display-mode: standalone)').matches;
+                    const yonlendir = uygulamaIci && location.hostname === firebaseConfig.authDomain;
+                    try {
+                        if (yonlendir) await auth.signInWithRedirect(provider);
+                        else await auth.signInWithPopup(provider);
+                    } catch (e) { alert("Hata: " + e.message); }
                 },
 
-                async cikis() { await auth.signOut(); },
+                async cikis() {
+                    if (this.bekleyenKayit > 0 && !confirm("Son değişiklikler henüz buluta kaydedilmedi. Yine de çıkılsın mı?")) return;
+                    await auth.signOut();
+                },
+
+                async hesapSil() {
+                    if (!confirm("Hesabınız, ürünleriniz, carileriniz ve tüm satış kayıtlarınız kalıcı olarak silinecek. Bu işlem geri alınamaz. Devam edilsin mi?")) return;
+                    // Firebase hesap silmek için yakın zamanda giriş ister. Veriyi silmeden önce kontrol et.
+                    const gecen = Date.now() - new Date(this.oturum.metadata.lastSignInTime).getTime();
+                    if (gecen > 4 * 60 * 1000) { alert("Güvenlik için çıkış yapıp tekrar giriş yapın, ardından silme işlemini hemen tekrarlayın."); return; }
+                    const user = this.oturum;
+                    try {
+                        await db.collection('veriler').doc(user.uid).delete();
+                        this.yuklendi = false;
+                        await user.delete();
+                        alert("Hesabınız ve verileriniz silindi.");
+                    } catch (e) { alert("Silme tamamlanamadı: " + e.message); }
+                },
 
                 async verileriYukle() {
                     if(!this.oturum) return;
-                    const doc = await db.collection('veriler').doc(this.oturum.uid).get();
-                    if(doc.exists) {
-                        const d = doc.data();
+                    const uid = this.oturum.uid;
+                    this.yuklemeHatasi = '';
+                    try {
+                        const doc = await db.collection('veriler').doc(uid).get();
+                        if (this.oturum?.uid !== uid) return;
+                        const d = doc.exists ? doc.data() : {};
                         this.urunler = d.urunler || [];
                         this.cariler = d.cariler || [{ id: 1, ad: 'Genel Kasa (Nakit)', bakiye: 0, grup: 'Normal', hareketler: [] }];
-                    } else {
-                        this.cariler = [{ id: 1, ad: 'Genel Kasa (Nakit)', bakiye: 0, grup: 'Normal', hareketler: [] }];
-                        await this.kaydet();
+                        this.yuklendi = true;
+                        if (!doc.exists) await this.kaydet();
+                    } catch (e) {
+                        console.error(e);
+                        if (this.oturum?.uid === uid) this.yuklemeHatasi = "Verileriniz yüklenemedi. İnternet bağlantınızı kontrol edin.";
                     }
                 },
 
                 async kaydet() {
-                    if(!this.oturum) return;
-                    await db.collection('veriler').doc(this.oturum.uid).set({
-                        urunler: JSON.parse(JSON.stringify(this.urunler)),
-                        cariler: JSON.parse(JSON.stringify(this.cariler))
-                    });
+                    // Yükleme tamamlanmadan yazmak buluttaki veriyi boş listeyle ezer.
+                    if(!this.oturum || !this.yuklendi) return;
+                    this.bekleyenKayit++;
+                    try {
+                        await db.collection('veriler').doc(this.oturum.uid).set({
+                            urunler: JSON.parse(JSON.stringify(this.urunler)),
+                            cariler: JSON.parse(JSON.stringify(this.cariler))
+                        });
+                    } catch (e) { alert("Buluta kaydedilemedi: " + e.message); }
+                    finally { this.bekleyenKayit--; }
+                },
+
+                // "12,5", "1.500" ve "1.500,75" yazımlarını kabul eder.
+                sayi(m) {
+                    let s = String(m).trim();
+                    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+                    else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+                    return s === '' ? NaN : Number(s);
+                },
+                yuvarla(n) { return Math.round(n * 100) / 100; },
+                tutarYaz(h, birim) {
+                    if (h.odeme === 'NAKİT') return h.tutar + birim + ' (peşin)';
+                    return (h.tip === 'Tahsilat' ? '-' : '+') + h.tutar + birim;
+                },
+                telefon(tel) {
+                    const t = String(tel || '').replace(/\D/g, '').replace(/^00/, '');
+                    if (/^05\d{9}$/.test(t)) return '9' + t;
+                    if (/^5\d{9}$/.test(t)) return '90' + t;
+                    return t;
                 },
 
                 // PDF İNDİRME FONKSİYONU
@@ -297,7 +377,7 @@
                     doc.setFontSize(18); doc.text(c.ad + " - EKSTRE", 14, 20);
                     doc.setFontSize(10); doc.text("Tarih: " + new Date().toLocaleString(), 14, 28);
                     
-                    const rows = c.hareketler.map(h => [h.tarih, h.islem, (h.tip === 'Tahsilat' ? '-' : '+') + h.tutar + " TL"]);
+                    const rows = c.hareketler.map(h => [h.tarih, h.islem, this.tutarYaz(h, ' TL')]);
                     doc.autoTable({
                         head: [['Tarih', 'Açıklama / İşlem', 'Tutar']],
                         body: rows,
@@ -318,13 +398,13 @@
                     
                     c.hareketler.filter(h => h.tip === 'Satis').forEach(h => {
                         mesaj += `📦 *${h.islem}*\n`;
-                        mesaj += `💰 Tutar: ${h.tutar} TL\n`;
+                        mesaj += `💰 Tutar: ${this.tutarYaz(h, ' TL')}\n`;
                         mesaj += `--------------------------------\n`;
                     });
 
                     mesaj += `\n💵 *GÜNCEL TOPLAM BORÇ: ${c.bakiye} TL*`;
                     
-                    const tel = c.tel ? c.tel.replace(/\s+/g, '') : "";
+                    const tel = this.telefon(c.tel);
                     const link = `https://wa.me/${tel}?text=${encodeURIComponent(mesaj)}`;
                     window.open(link, '_blank');
                 },
@@ -354,12 +434,14 @@
 
                 tahsilatYap(c) {
                     const m = prompt("Tahsilat Tutarı:");
-                    if(m) { 
-                        c.bakiye -= Number(m); 
-                        this.cariler.find(x => x.id === 1).bakiye += Number(m);
-                        c.hareketler.unshift({ id: Date.now(), tarih: new Date().toLocaleString(), islem: 'Tahsilat Alındı', tutar: Number(m), tip: 'Tahsilat' });
-                        this.kaydet();
-                    }
+                    if(m === null) return;
+                    const tutar = this.yuvarla(this.sayi(m));
+                    if(!(tutar > 0) || !isFinite(tutar)) { alert("Geçerli bir tutar girin."); return; }
+                    const kasa = this.cariler.find(x => x.id === 1);
+                    c.bakiye = this.yuvarla(c.bakiye - tutar);
+                    kasa.bakiye = this.yuvarla(kasa.bakiye + tutar);
+                    c.hareketler.unshift({ id: Date.now(), tarih: new Date().toLocaleString(), islem: 'Tahsilat Alındı', tutar, tip: 'Tahsilat' });
+                    this.kaydet();
                 },
 
                 getFiyat(u) { return this.aktifCari.grup === 'Toptan' ? (u.toptan || u.satis) : u.satis; },
@@ -368,11 +450,12 @@
                     if(v) v.adet++; else this.sepet.push({ id: u.id, ad: u.ad, fiyat: Number(f), adet: 1 });
                 },
                 adetDegistir(i, m) { this.sepet[i].adet += m; if(this.sepet[i].adet < 1) this.sepet.splice(i,1); },
-                toplam() { return this.sepet.reduce((a, b) => a + (b.fiyat * b.adet), 0); },
+                toplam() { return this.yuvarla(this.sepet.reduce((a, b) => a + (b.fiyat * b.adet), 0)); },
                 cariAta(c) { this.aktifCari = c; this.cariSecimModu = false; this.sepet = []; },
                 ekstreAc(c) { this.ekstreCari = c; },
 
                 satisTamamla(tip) {
+                    if(!this.sepet.length) { alert("Sepet boş."); return; }
                     const t = this.toplam(); const cari = this.cariler.find(x => x.id === this.aktifCari.id);
                     this.sepet.forEach(s => {
                         const u = this.urunler.find(x => x.id === s.id); 
@@ -380,12 +463,13 @@
                             u.stok -= s.adet;
                             cari.hareketler.unshift({ 
                                 id: Date.now()+Math.random(), tarih: new Date().toLocaleString(), 
-                                islem: s.ad + ' ('+s.adet+')', tutar: s.fiyat*s.adet, 
+                                islem: s.ad + ' ('+s.adet+')', tutar: this.yuvarla(s.fiyat*s.adet), odeme: tip, 
                                 alisTutar: (u.alis || 0) * s.adet, adet: s.adet, tip: 'Satis', rawDate: new Date().toISOString()
                             });
                         }
                     });
-                    if(tip === 'NAKİT') this.cariler.find(x => x.id === 1).bakiye += t; else cari.bakiye += t;
+                    const hesap = tip === 'NAKİT' ? this.cariler.find(x => x.id === 1) : cari;
+                    hesap.bakiye = this.yuvarla(hesap.bakiye + t);
                     this.kaydet(); this.sepet = []; this.cariSecimModu = true; alert("Satış Kaydedildi.");
                 },
 
@@ -397,11 +481,12 @@
                                 const hTarih = new Date(h.rawDate || 0); let dahil = false;
                                 if(periyot === 'Günlük' && hTarih.toDateString() === simdi.toDateString()) dahil = true;
                                 if(periyot === 'Haftalık' && (simdi - hTarih) < 7*24*60*60*1000) dahil = true;
-                                if(periyot === 'Aylık' && hTarih.getMonth() === simdi.getMonth()) dahil = true;
+                                if(periyot === 'Aylık' && hTarih.getMonth() === simdi.getMonth() && hTarih.getFullYear() === simdi.getFullYear()) dahil = true;
                                 if(dahil) { sonuc.adet += h.adet; sonuc.kar += (h.tutar - (h.alisTutar || 0)); }
                             }
                         });
                     });
+                    sonuc.kar = this.yuvarla(sonuc.kar);
                     return sonuc;
                 },
                 sekmeIsmi() { return { satis: 'Satış', stok: 'Stok', cari: 'Cari', rapor: 'Rapor' }[this.sekme]; }
@@ -409,4 +494,4 @@
         }
     </script>
 </body>
-</html>
+</html>
