@@ -15,6 +15,7 @@
     <script src="vendor/firebase-app-compat.js"></script>
     <script src="vendor/firebase-auth-compat.js"></script>
     <script src="vendor/firebase-firestore-compat.js"></script>
+    <script src="vendor/firebase-functions-compat.js"></script>
 
     <style>
         [x-cloak] { display: none !important; }
@@ -176,6 +177,10 @@
                         </div>
                     </div>
                 </template>
+                <button @click="proAc()" class="w-full bg-indigo-600 text-white p-5 rounded-[2rem] shadow-sm flex justify-between items-center font-black text-sm">
+                    <span x-text="proMu() ? 'Pro üyelik etkin' : 'Pro\'ya geç'"></span>
+                    <span class="text-xs font-bold" x-text="proMu() ? 'Ayrıntılar' : 'Sınırsız ürün ve cari'"></span>
+                </button>
                 <div class="bg-white p-5 rounded-[2rem] border shadow-sm space-y-3 text-center">
                     <a href="gizlilik.html" class="block text-sm font-bold text-slate-500 underline">Gizlilik politikası</a>
                     <button @click="hesapSil()" class="w-full bg-red-50 text-red-600 py-3 rounded-2xl font-black text-xs">HESABIMI VE VERİLERİMİ SİL</button>
@@ -205,6 +210,32 @@
                         <button @click="satisTamamla('VERESİYE'); sepetAcik = false" class="bg-slate-900 text-white font-black py-4 rounded-2xl">VERESİYE</button>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <div x-show="proAcik" class="fixed inset-0 bg-black/60 z-[70] flex items-end" x-cloak>
+            <div class="bg-white w-full rounded-t-[2.5rem] p-6 max-h-[90vh] overflow-y-auto space-y-4">
+                <div class="flex justify-between items-center">
+                    <h3 class="text-xl font-black">Cebimdeki Dükkan Pro</h3>
+                    <button @click="proAcik = false" aria-label="Kapat" class="w-10 h-10 bg-slate-100 rounded-full font-black">✕</button>
+                </div>
+                <p x-show="proMesaj" class="bg-amber-50 text-amber-700 p-4 rounded-2xl text-sm font-bold" x-text="proMesaj"></p>
+                <template x-if="proMu()">
+                    <p class="text-sm font-bold text-emerald-600" x-text="'Aboneliğiniz etkin. Dönem sonu: ' + new Date(proBitis).toLocaleDateString('tr-TR')"></p>
+                </template>
+                <template x-if="!proMu()">
+                    <div class="space-y-3">
+                        <p class="text-sm text-slate-500">Ücretsiz sürüm: 50 ürün ve 20 cari. Pro: sınırsız ürün ve cari.</p>
+                        <template x-for="p in paketler" :key="p.id">
+                            <button @click="satinAl(p)" :disabled="proMesgul" class="w-full bg-indigo-600 text-white p-4 rounded-2xl font-black text-sm flex justify-between">
+                                <span x-text="p.ad"></span><span x-text="p.fiyat + (p.id === 'pro_aylik' ? ' / ay' : ' / yıl')"></span>
+                            </button>
+                        </template>
+                        <p class="text-xs text-slate-500">Abonelik iptal edilene kadar her dönem sonunda otomatik yenilenir. Google Play'den dilediğiniz zaman iptal edebilirsiniz.</p>
+                        <button @click="geriYukle()" :disabled="proMesgul" class="w-full bg-slate-100 text-slate-700 py-3 rounded-2xl font-bold text-sm">Satın alımı geri yükle</button>
+                    </div>
+                </template>
+                <a href="https://play.google.com/store/account/subscriptions?package=com.cebimdekidukkan.app" target="_blank" rel="noopener" class="block text-center text-xs text-slate-500 underline">Aboneliği Google Play'de yönet</a>
             </div>
         </div>
 
@@ -261,10 +292,17 @@
         firebase.initializeApp(firebaseConfig);
         const auth = firebase.auth();
         const db = firebase.firestore();
+        const abonelikDogrula = firebase.app().functions('europe-west1').httpsCallable('abonelikDogrula');
+
+        const PLAY = 'https://play.google.com/billing';
+        const PAKETLER = [{ id: 'pro_aylik', ad: 'Aylık Pro' }, { id: 'pro_yillik', ad: 'Yıllık Pro' }];
+        // firestore.rules içindeki sınırlarla aynı olmalı. Genel Kasa cari sayılmaz.
+        const SINIR = { urun: 50, cari: 20 };
 
         function uygulama() {
             return {
-                oturum: null, yuklendi: false, yuklemeHatasi: '', bekleyenKayit: 0, sekme: 'satis', cariSecimModu: true,
+                oturum: null, yuklendi: false, yuklemeHatasi: '', bekleyenKayit: 0,
+                proBitis: 0, proAcik: false, proMesaj: '', proMesgul: false, paketler: [], sekme: 'satis', cariSecimModu: true,
                 ara: '', cariAra: '', sepetAcik: false, ekstreCari: null,
                 urunler: [], cariler: [], sepet: [], aktifCari: { id: 1, ad: 'Genel Kasa', grup: 'Normal' },
                 formUrun: { ad: '', alis: 0, satis: 0, toptan: 0, stok: 0 },
@@ -283,6 +321,7 @@
 
                 sifirla() {
                     this.yuklendi = false; this.yuklemeHatasi = '';
+                    this.proBitis = 0; this.proAcik = false;
                     this.urunler = []; this.cariler = []; this.sepet = [];
                     this.aktifCari = { id: 1, ad: 'Genel Kasa', grup: 'Normal' };
                     this.cariSecimModu = true; this.sepetAcik = false; this.ekstreCari = null; this.sekme = 'satis';
@@ -307,7 +346,7 @@
                 },
 
                 async hesapSil() {
-                    if (!confirm("Hesabınız, ürünleriniz, carileriniz ve tüm satış kayıtlarınız kalıcı olarak silinecek. Bu işlem geri alınamaz. Devam edilsin mi?")) return;
+                    if (!confirm("Hesabınız, ürünleriniz, carileriniz ve tüm satış kayıtlarınız kalıcı olarak silinecek. Bu işlem geri alınamaz. Pro aboneliğiniz varsa ayrıca Google Play'den iptal etmelisiniz. Devam edilsin mi?")) return;
                     // Firebase hesap silmek için yakın zamanda giriş ister. Veriyi silmeden önce kontrol et.
                     const gecen = Date.now() - new Date(this.oturum.metadata.lastSignInTime).getTime();
                     if (gecen > 4 * 60 * 1000) { alert("Güvenlik için çıkış yapıp tekrar giriş yapın, ardından silme işlemini hemen tekrarlayın."); return; }
@@ -331,11 +370,82 @@
                         this.urunler = d.urunler || [];
                         this.cariler = d.cariler || [{ id: 1, ad: 'Genel Kasa (Nakit)', bakiye: 0, grup: 'Normal', hareketler: [] }];
                         this.yuklendi = true;
+                        this.abonelikYukle(uid);
                         if (!doc.exists) await this.kaydet();
                     } catch (e) {
                         console.error(e);
                         if (this.oturum?.uid === uid) this.yuklemeHatasi = "Verileriniz yüklenemedi. İnternet bağlantınızı kontrol edin.";
                     }
+                },
+
+                proMu() { return this.proBitis > Date.now(); },
+
+                async abonelikYukle(uid) {
+                    try {
+                        const doc = await db.collection('abonelikler').doc(uid).get();
+                        if (this.oturum?.uid !== uid || !doc.exists) return;
+                        this.proBitis = doc.data().bitis.toMillis();
+                        // Süre dolduysa abonelik Play'de yenilenmiş olabilir.
+                        if (this.proMu()) return;
+                        const { data } = await abonelikDogrula({});
+                        if (this.oturum?.uid === uid) this.proBitis = data.bitis;
+                    } catch (e) { console.error('Abonelik okunamadı', e); }
+                },
+
+                async playServisi() {
+                    if (!('getDigitalGoodsService' in window) || !('PaymentRequest' in window)) return null;
+                    try { return await window.getDigitalGoodsService(PLAY); } catch (e) { return null; }
+                },
+
+                async proAc(mesaj = '') {
+                    this.proAcik = true; this.proMesaj = mesaj; this.paketler = [];
+                    if (this.proMu()) return;
+                    const servis = await this.playServisi();
+                    if (!servis) { this.proMesaj = (mesaj + ' Satın almak için uygulamayı Google Play\'den yükleyin.').trim(); return; }
+                    try {
+                        const bilgiler = await servis.getDetails(PAKETLER.map(p => p.id));
+                        this.paketler = PAKETLER.flatMap(p => {
+                            const b = bilgiler.find(x => x.itemId === p.id);
+                            return b ? [{ ...p, fiyat: new Intl.NumberFormat('tr-TR', { style: 'currency', currency: b.price.currency }).format(b.price.value) }] : [];
+                        });
+                    } catch (e) { console.error(e); }
+                    if (!this.paketler.length) this.proMesaj = 'Paketler şu an yüklenemedi. Biraz sonra tekrar deneyin.';
+                },
+
+                async satinAl(paket) {
+                    if (this.proMesgul) return;
+                    this.proMesgul = true;
+                    try {
+                        const istek = new PaymentRequest([{ supportedMethods: PLAY, data: { sku: paket.id } }],
+                            { total: { label: paket.ad, amount: { currency: 'TRY', value: '0' } } });
+                        const yanit = await istek.show();
+                        try {
+                            await this.jetonDogrula(yanit.details.purchaseToken);
+                            await yanit.complete('success');
+                        } catch (e) { await yanit.complete('fail'); throw e; }
+                    } catch (e) {
+                        if (e.name !== 'AbortError') this.proMesaj = 'Satın alma tamamlanamadı: ' + e.message + ' Ödeme alındıysa "Satın alımı geri yükle"ye basın.';
+                    } finally { this.proMesgul = false; }
+                },
+
+                async jetonDogrula(jeton) {
+                    const uid = this.oturum.uid;
+                    const { data } = await abonelikDogrula({ jeton });
+                    if (this.oturum?.uid !== uid) return;
+                    this.proBitis = data.bitis;
+                    this.proMesaj = this.proMu() ? '' : 'Ödeme henüz onaylanmadı. Onaylanınca "Satın alımı geri yükle"ye basın.';
+                },
+
+                async geriYukle() {
+                    if (this.proMesgul) return;
+                    this.proMesgul = true;
+                    try {
+                        const servis = await this.playServisi();
+                        const alimlar = (servis ? await servis.listPurchases() : []).filter(a => PAKETLER.some(p => p.id === a.itemId));
+                        if (!alimlar.length) this.proMesaj = 'Bu Google Play hesabında etkin abonelik bulunamadı.';
+                        for (const a of alimlar) { await this.jetonDogrula(a.purchaseToken); if (this.proMu()) break; }
+                    } catch (e) { this.proMesaj = 'Geri yüklenemedi: ' + e.message; }
+                    finally { this.proMesgul = false; }
                 },
 
                 async kaydet() {
@@ -411,6 +521,7 @@
 
                 urunKaydet() {
                     if(!this.formUrun.ad) return;
+                    if(!this.editModStok && !this.proMu() && this.urunler.length >= SINIR.urun) { this.proAc(`Ücretsiz sürümde en fazla ${SINIR.urun} ürün ekleyebilirsiniz.`); return; }
                     const n = { ...this.formUrun, id: this.editModStok ? this.seciliEditId : Date.now() };
                     if(this.editModStok) {
                         const i = this.urunler.findIndex(x => x.id === this.seciliEditId);
@@ -423,6 +534,7 @@
 
                 cariKaydet() {
                     if(!this.formCari.ad) return;
+                    if(!this.editModCari && !this.proMu() && this.cariler.length > SINIR.cari) { this.proAc(`Ücretsiz sürümde en fazla ${SINIR.cari} cari ekleyebilirsiniz.`); return; }
                     if(this.editModCari) {
                         const i = this.cariler.findIndex(x => x.id === this.seciliEditId);
                         this.cariler[i] = { ...this.cariler[i], ...this.formCari };

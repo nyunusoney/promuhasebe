@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function sahibi(uid) { return request.auth != null && request.auth.uid == uid; }
+
+    function pro(uid) {
+      let yol = /databases/$(database)/documents/abonelikler/$(uid);
+      return exists(yol) && get(yol).data.bitis > request.time;
+    }
+
+    // Ücretsiz sınır: 50 ürün, 20 cari (+ Genel Kasa). index.html içindeki SINIR ile aynı olmalı.
+    // Sınırı önceden aşmış hesaplar, sayıyı artırmadıkça kayıt yapmaya devam edebilir.
+    function sinirda(yeni, eski, alan, sinir) {
+      return yeni[alan].size() <= sinir || (eski != null && yeni[alan].size() <= eski.data[alan].size());
+    }
+
+    match /veriler/{uid} {
+      allow read, delete: if sahibi(uid);
+      allow create, update: if sahibi(uid)
+        && request.resource.data.urunler is list
+        && request.resource.data.cariler is list
+        && ((sinirda(request.resource.data, resource, 'urunler', 50)
+          && sinirda(request.resource.data, resource, 'cariler', 21))
+          || pro(uid));
+    }
+
+    // Yalnızca sunucudaki doğrulama kodu yazar.
+    match /abonelikler/{uid} { allow read: if sahibi(uid); }
+  }
+}

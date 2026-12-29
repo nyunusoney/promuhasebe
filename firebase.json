@@ -1,9 +1,41 @@
 {
   "hosting": {
     "public": ".",
-    "ignore": ["firebase.json", ".firebaserc", ".git/**", ".github/**", ".gitignore", "android/**", "magaza/**", "node_modules/**", "**/*.md"],
+    "ignore": [
+      "firestore.rules",
+      "functions/**",
+      "firebase.json",
+      ".firebaserc",
+      ".git/**",
+      ".github/**",
+      ".gitignore",
+      "android/**",
+      "magaza/**",
+      "node_modules/**",
+      "**/*.md"
+    ],
     "headers": [
-      { "source": "/.well-known/assetlinks.json", "headers": [{ "key": "Content-Type", "value": "application/json" }] }
+      {
+        "source": "/.well-known/assetlinks.json",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ]
+      }
     ]
-  }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "ignore": [
+        "node_modules",
+        "*.test.js"
+      ]
+    }
+  ]
 }
